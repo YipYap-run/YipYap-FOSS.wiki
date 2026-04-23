@@ -1,35 +1,57 @@
 # Escalation Policies
 
-Escalation policies define a sequence of notification steps that run when a monitor enters a "down" state. If the alert is not acknowledged, YipYap proceeds to the next step.
+An escalation policy is an ordered list of steps that run when a monitor fires an alert. Each step notifies a target and then waits a configurable duration. If the alert is acknowledged or resolved mid-flight, the remaining steps are skipped.
 
-## Creating a Policy
+## Creating a policy
 
-1. Go to **Settings > Escalation Policies**
-2. Click **New Policy**
-3. Add one or more steps
+1. Go to **Settings > Escalation Policies**.
+2. Click **New Policy**.
+3. Give the policy a name and add one or more steps.
 
-## Step Types
+## Step fields
 
-| Step | Description |
-|------|-------------|
-| **Notify channel** | Send an alert to a [[Notification Channel\|Notification-Channels]] |
-| **Notify user** | Send a direct notification to a specific user |
-| **Wait** | Pause for a duration before proceeding to the next step |
+| Field | Default | Description |
+|---|---|---|
+| `position` | auto | Execution order within the policy. Lower runs first. |
+| `target_type` | required | Who or what is notified. See [Target types](#target-types). |
+| `target_id` | depends on target | The concrete identifier (user ID, team ID, channel ID). |
+| `wait_seconds` | `300` | How long to wait after this step before advancing to the next. |
+| `repeat_count` | `1` | How many times this step fires before advancing. |
+| `repeat_interval_seconds` | none | Delay between repeats when `repeat_count > 1`. |
+| `is_terminal` | `false` | Marks the final step. The policy stops advancing once a terminal step runs. |
 
-## Example: Two-tier Escalation
+## Target types
 
-1. **Notify channel**: #ops-alerts (Slack)
-2. **Wait**: 5 minutes
-3. **Notify user**: on-call engineer (email)
-4. **Wait**: 10 minutes
-5. **Notify channel**: #incidents (Slack)
+| `target_type` | Meaning |
+|---|---|
+| `channel` | A specific [[Notification Channel|Notification-Channels]]. |
+| `user` | A specific user in the organisation. |
+| `team` | All members of a team. |
+| `on_call_primary` | The user currently primary on-call (per the active schedule). |
+| `on_call_secondary` | The user currently secondary on-call. |
 
-If the alert is acknowledged at any point, the remaining steps are skipped.
+## Looping
 
-## Attaching Policies to Monitors
+A policy can repeat from the top after its final step. Two fields control this:
 
-Open a monitor's settings and select an escalation policy in the **Alerting** section. A monitor can use either direct notification channels, an escalation policy, or both.
+| Field | Description |
+|---|---|
+| `loop` | When `true`, the policy restarts after the last non-terminal step. |
+| `max_loops` | Optional cap on the number of loops. Unlimited if unset. |
 
-## Pro Features
+Looping continues until the alert is acknowledged, resolved, or `max_loops` is reached. All escalation functionality including looping is available in the FOSS edition.
 
-Escalation loops (repeating the policy until resolution) require YipYap Pro. In the FOSS edition, the policy runs through its steps once. For more information, see [docs.yipyap.run](https://docs.yipyap.run).
+## Example: two-tier policy
+
+1. Notify `channel` #ops-alerts (Slack); `wait_seconds: 300`.
+2. Notify `on_call_primary`; `wait_seconds: 600`.
+3. Notify `on_call_secondary`; `wait_seconds: 600`.
+4. Notify `channel` #incidents (Slack); `is_terminal: true`.
+
+With `loop: true` and `max_loops: 3`, this policy pages the on-call twice more if nobody has acknowledged by step 4 of the first pass.
+
+## Attaching policies to monitors
+
+Open a monitor's settings and select a policy in the **Alerting** section. A monitor can use direct notification channels, an escalation policy, or both. The policy fires on monitor state transitions to **Down** (and to any configured custom state with alerting severity).
+
+For Pro and Enterprise features, see [docs.yipyap.run](https://docs.yipyap.run).

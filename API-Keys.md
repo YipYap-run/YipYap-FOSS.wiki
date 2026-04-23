@@ -1,47 +1,61 @@
 # API Keys
 
-API keys allow programmatic access to the YipYap API for automation, integrations, and scripting.
+API keys provide programmatic access to the YipYap REST API for automation, integrations, and scripting.
 
-## Creating a Key
+## Creating a key
 
-1. Go to **Settings > API Keys**
-2. Click **New API Key**
-3. Enter a descriptive name (e.g. "CI/CD pipeline", "Terraform")
-4. Select the desired scopes
-5. Click **Create**
-6. Copy the key immediately. It will not be shown again.
+1. Go to **Settings > API Keys**.
+2. Click **New API Key**.
+3. Enter a descriptive name, e.g. "CI/CD pipeline" or "Terraform".
+4. Select the desired scopes.
+5. Click **Create**.
+6. Copy the key immediately. It is shown only once.
 
-## Key Scopes
+All keys have the prefix `yy_` followed by random hex. Lose the plaintext and you must rotate the key.
+
+## Scopes
 
 | Scope | Permissions |
-|-------|-------------|
-| `monitors:read` | List and view monitors and their status |
-| `monitors:write` | Create, update, and delete monitors |
-| `notifications:read` | List notification channels |
-| `notifications:write` | Create, update, and delete notification channels |
-| `events:write` | Submit events via the [[Events API|Events-API]] |
+|---|---|
+| `monitors:read` | List and view monitors and their current status and history. |
+| `monitors:write` | Create, update, and delete monitors. |
+| `checks:write` | Submit check results and events, including via the [[Events API|Events-API]]. |
 
-## Using API Keys
+Scopes stack; grant only the narrowest set each integration needs.
 
-Include the key in the `Authorization` header:
+## Using a key
+
+Include the key in the `Authorization` header as a bearer token:
 
 ```bash
 curl -H "Authorization: Bearer yy_your_api_key_here" \
   https://your-yipyap-instance/api/v1/monitors
 ```
 
-## Example: List All Monitors
+API-key tokens are honoured anywhere the normal session JWT would be, subject to their scopes.
+
+## Example: list all monitors
 
 ```bash
-curl -s -H "Authorization: Bearer yy_abc123" \
+curl -s -H "Authorization: Bearer yy_abc123..." \
   http://localhost:8080/api/v1/monitors | jq .
 ```
 
-## Security Notes
+## Example: submit a check result
 
-- Store keys securely. Treat them like passwords.
+```bash
+curl -X POST http://localhost:8080/api/v1/monitors/$MONITOR_ID/checks \
+  -H "Authorization: Bearer yy_abc123..." \
+  -H "Content-Type: application/json" \
+  -d '{"status": "up", "latency_ms": 120}'
+```
+
+## Security
+
+- Treat API keys like passwords. Never commit them to version control.
 - Use the narrowest scope necessary for each integration.
-- Rotate keys periodically and revoke unused ones.
-- API keys inherit the permissions of the user who created them.
+- Rotate keys periodically; revoke unused ones from **Settings > API Keys**.
+- API keys execute with the org scope of the user who created them.
+- If the `YIPYAP_API_KEY_SECRET` environment variable is set, API keys are signed with that secret rather than `YIPYAP_JWT_SECRET`. Rotating it invalidates all issued keys immediately.
 
-For Pro/Enterprise features, see [docs.yipyap.run](https://docs.yipyap.run).
+For Pro and Enterprise features, see [docs.yipyap.run](https://docs.yipyap.run).

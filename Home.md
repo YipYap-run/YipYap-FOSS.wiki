@@ -1,16 +1,18 @@
 # YipYap FOSS
 
-YipYap FOSS is a free, self-hosted monitoring and alerting platform. It provides uptime monitoring, notification routing, escalation policies, and maintenance windows out of the box.
+YipYap FOSS is a free, self-hosted monitoring and alerting platform. It bundles uptime monitoring, notification routing, escalation policies, and maintenance windows into a single binary with no external dependencies.
 
-This wiki covers setup, configuration, and usage of the open-source edition. For Pro and Enterprise features (SSO/OIDC, SMS/Voice, escalation loops, and more), see the [SaaS documentation at docs.yipyap.run](https://docs.yipyap.run).
+This wiki covers setup, configuration, and usage of the open-source edition. For Pro and Enterprise features (SSO / OIDC, SMS and voice notifications, status pages, service catalog), see the [SaaS documentation at docs.yipyap.run](https://docs.yipyap.run).
 
 ## Quick Navigation
 
 * [[Installation]]: Docker, binary, and source builds
-* [[Configuration]] : Environment variable reference
+* [[Configuration]]: Environment variable reference
 * [[Monitors]]: HTTP, TCP, DNS, Ping, Heartbeat
-* [[Notification Channels|Notification-Channels]]: Slack, Discord, Telegram, Email, Webhooks, ntfy, Pushover
-* [[Escalation Policies|Escalation-Policies]]: Multi-step alert routing
+* [[Custom States|Custom-States]]: Domain-specific states beyond Up / Degraded / Down
+* [[Monitor Groups|Monitor-Groups]]: Organise monitors and roll up status
+* [[Notification Channels|Notification-Channels]]: Slack, Discord, Telegram, Email, Webhook, ntfy, Pushover
+* [[Escalation Policies|Escalation-Policies]]: Multi-step alert routing with looping
 * [[Maintenance Windows|Maintenance-Windows]]: Scheduled alert suppression
 * [[API Keys|API-Keys]]: Programmatic access
 * [[Events API|Events-API]]: Ingest alerts from external systems

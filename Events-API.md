@@ -1,6 +1,6 @@
 # Events API
 
-The Events API lets you ingest alerts from external systems into YipYap. Use it to consolidate alerts from Prometheus AlertManager, Grafana, custom scripts, or any tool that can send HTTP requests.
+The Events API ingests alerts from external systems into YipYap. Use it to consolidate alerts from Prometheus Alertmanager, Grafana, custom scripts, or any tool that can send an HTTP request.
 
 ## Endpoint
 
@@ -8,19 +8,25 @@ The Events API lets you ingest alerts from external systems into YipYap. Use it 
 POST /api/v1/events
 ```
 
-Authentication is via `routing_key` in the request body (no Bearer token required).
+Authentication is via the `routing_key` field in the request body. No bearer token is required.
 
-## Payload Format
+## Routing keys
 
-The Events API uses a PagerDuty v2-compatible format:
+A routing key is a free-form string attached to a specific monitor (or to a "virtual" monitor created solely for ingestion). Events with that routing key land on that monitor. Set a monitor's routing key under **Monitor Settings > Integration Key**.
+
+Routing keys are secret; anyone with the key can fire alerts on the monitor. Use a long random value and rotate if leaked.
+
+## Payload
+
+The Events API accepts a PagerDuty v2-compatible payload.
 
 ```json
 {
-  "routing_key": "yy_rk_abc123",
+  "routing_key": "your-integration-key",
   "event_action": "trigger",
-  "dedup_key": "my-service/high-error-rate",
+  "dedup_key": "payment-service/high-error-rate",
   "payload": {
-    "summary": "High error rate detected on payment-service",
+    "summary": "5xx rate above 5% for 2 minutes",
     "severity": "critical",
     "source": "prometheus"
   }
@@ -28,28 +34,28 @@ The Events API uses a PagerDuty v2-compatible format:
 ```
 
 | Field | Required | Description |
-|-------|----------|-------------|
-| `routing_key` | Yes | The integration routing key that identifies the target organization and escalation policy. |
-| `event_action` | Yes | One of: `trigger`, `acknowledge`, `resolve` |
-| `dedup_key` | Yes | A unique identifier for this alert. Used to deduplicate, acknowledge, or resolve existing alerts. |
-| `payload` | Yes (for `trigger`) | Object containing `summary`, `severity`, and optional `source`. |
-| `payload.summary` | Yes | Human-readable description of the event. |
-| `payload.severity` | Yes | One of: `critical`, `warning`, `info`. |
-| `payload.source` | No | The system that generated the event. |
+|---|---|---|
+| `routing_key` | always | Identifies the target monitor. |
+| `event_action` | always | One of `trigger`, `acknowledge`, `resolve`. |
+| `dedup_key` | always | Stable identifier for this alert. Reuse to update or resolve. |
+| `payload` | `trigger` only | Object containing `summary`, `severity`, and optional `source`. |
+| `payload.summary` | `trigger` only | Human-readable description. |
+| `payload.severity` | `trigger` only | One of `critical`, `warning`, `info`. |
+| `payload.source` | optional | System that generated the event. |
 
-## Event Actions
+## Event actions
 
-- **`trigger`**: Creates a new alert or re-triggers an existing one with the same `dedup_key`.
-- **`acknowledge`**: Acknowledges an existing alert, pausing escalation.
-- **`resolve`**: Resolves an existing alert.
+- **`trigger`**: creates a new alert, or re-triggers / updates an existing one with the same `dedup_key`.
+- **`acknowledge`**: acknowledges an existing alert, pausing escalation.
+- **`resolve`**: resolves an existing alert.
 
-## Example: Trigger
+## Example: trigger
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/events \
   -H "Content-Type: application/json" \
   -d '{
-    "routing_key": "yy_rk_abc123",
+    "routing_key": "prom-payment-service",
     "event_action": "trigger",
     "dedup_key": "payment-service/5xx",
     "payload": {
@@ -60,28 +66,21 @@ curl -X POST http://localhost:8080/api/v1/events \
   }'
 ```
 
-## Example: Resolve
+## Example: resolve
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/events \
   -H "Content-Type: application/json" \
   -d '{
-    "routing_key": "yy_rk_abc123",
+    "routing_key": "prom-payment-service",
     "event_action": "resolve",
     "dedup_key": "payment-service/5xx"
   }'
 ```
 
-## Use Cases
-
-- **Prometheus AlertManager**: Configure a webhook receiver pointing to `/api/v1/events`
-- **Grafana**: Use a webhook contact point
-- **Custom scripts**: Post events from CI/CD pipelines, cron jobs, or health check scripts
-- **Third-party tools**: Any system that supports outgoing webhooks
-
 ## Response
 
-A successful request returns HTTP 202:
+On success, the endpoint returns `202 Accepted`:
 
 ```json
 {
@@ -91,4 +90,17 @@ A successful request returns HTTP 202:
 }
 ```
 
-For Pro/Enterprise features, see [docs.yipyap.run](https://docs.yipyap.run).
+On error, a `400` / `401` / `404` with an `{"error": "..."}` body describing the issue.
+
+## Rate limits
+
+The endpoint is rate-limited per source IP (default 100 requests per minute). Behind a trusted proxy, set `YIPYAP_TRUSTED_PROXY_CIDRS` (see [[Configuration]]) so limits count against the real client rather than the proxy.
+
+## Use cases
+
+- **Prometheus Alertmanager**: configure a webhook receiver pointing at `/api/v1/events`.
+- **Grafana**: use a Webhook contact point.
+- **Custom scripts**: post events from CI/CD pipelines, cron jobs, or health checks.
+- **Third-party tools**: anything that can send an outgoing webhook.
+
+For Pro and Enterprise features, see [docs.yipyap.run](https://docs.yipyap.run).

@@ -2,7 +2,7 @@
 
 A complete `docker-compose.yml` reference for running YipYap FOSS.
 
-## Basic Setup
+## Minimal
 
 ```yaml
 services:
@@ -16,13 +16,16 @@ services:
       - yipyap-data:/data
     environment:
       YIPYAP_DB_DSN: /data/yipyap.db
-      YIPYAP_JWT_SECRET: change-me-to-a-random-string
+      YIPYAP_JWT_SECRET: ${YIPYAP_JWT_SECRET}
+      YIPYAP_NOTIFICATION_KEY: ${YIPYAP_NOTIFICATION_KEY}
 
 volumes:
   yipyap-data:
 ```
 
-## Full Example with SMTP
+Put the secrets in a `.env` file next to your compose file (see [Generating secrets](#generating-secrets) below).
+
+## Full example
 
 ```yaml
 services:
@@ -40,19 +43,24 @@ services:
       YIPYAP_JWT_SECRET: ${YIPYAP_JWT_SECRET}
       YIPYAP_JWT_EXPIRY: "24h"
       YIPYAP_NOTIFICATION_KEY: ${YIPYAP_NOTIFICATION_KEY}
-      YIPYAP_REGISTRATION_ENABLED: "true"
-      # SMTP for email notifications
-      YIPYAP_SMTP_HOST: smtp.example.com
-      YIPYAP_SMTP_PORT: "587"
-      YIPYAP_SMTP_USER: alerts@example.com
-      YIPYAP_SMTP_PASS: ${SMTP_PASSWORD}
-      YIPYAP_SMTP_FROM: alerts@example.com
+      YIPYAP_REGISTRATION_ENABLED: "false"
+      YIPYAP_ALLOW_PRIVATE_TARGETS: "true"
+      # Interactivity callback signing secrets (optional, only if you wire
+      # button-click handlers from these platforms).
+      YIPYAP_SLACK_SIGNING_SECRET: ${YIPYAP_SLACK_SIGNING_SECRET}
+      YIPYAP_DISCORD_PUBLIC_KEY: ${YIPYAP_DISCORD_PUBLIC_KEY}
+      YIPYAP_TELEGRAM_BOT_TOKEN: ${YIPYAP_TELEGRAM_BOT_TOKEN}
+      YIPYAP_TELEGRAM_WEBHOOK_SECRET: ${YIPYAP_TELEGRAM_WEBHOOK_SECRET}
 
 volumes:
   yipyap-data:
 ```
 
-## With a Reverse Proxy (Caddy)
+SMTP credentials are configured from the UI under **Settings > Notification Channels > Email**, not in environment variables. They are encrypted at rest with `YIPYAP_NOTIFICATION_KEY`.
+
+## With a reverse proxy (Caddy)
+
+Caddy terminates TLS and forwards to YipYap. Replace `yipyap.example.com` with your hostname.
 
 ```yaml
 services:
@@ -60,11 +68,15 @@ services:
     image: ghcr.io/yipyap-run/yipyap-foss:latest
     container_name: yipyap
     restart: unless-stopped
+    expose:
+      - "8080"
     volumes:
       - yipyap-data:/data
     environment:
       YIPYAP_DB_DSN: /data/yipyap.db
       YIPYAP_JWT_SECRET: ${YIPYAP_JWT_SECRET}
+      YIPYAP_NOTIFICATION_KEY: ${YIPYAP_NOTIFICATION_KEY}
+      YIPYAP_TRUSTED_PROXY_CIDRS: "172.16.0.0/12"
 
   caddy:
     image: caddy:2
@@ -75,10 +87,12 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile
       - caddy-data:/data
+      - caddy-config:/config
 
 volumes:
   yipyap-data:
   caddy-data:
+  caddy-config:
 ```
 
 Example `Caddyfile`:
@@ -89,21 +103,24 @@ yipyap.example.com {
 }
 ```
 
-## Generating Secrets
+`YIPYAP_TRUSTED_PROXY_CIDRS` tells YipYap to honour `X-Forwarded-For` from the Caddy container's network so rate-limiting and audit logs show the real client IP. Adjust the CIDR to match your Docker network.
 
-Use `openssl` to generate secure random values for your `.env` file:
+## Generating secrets
 
 ```bash
-echo "YIPYAP_JWT_SECRET=$(openssl rand -base64 32)" >> .env
-echo "YIPYAP_NOTIFICATION_KEY=$(openssl rand -hex 16)" >> .env
+cat > .env <<EOF
+YIPYAP_JWT_SECRET=$(openssl rand -base64 32)
+YIPYAP_NOTIFICATION_KEY=$(openssl rand -hex 32)
+EOF
+chmod 600 .env
 ```
 
-## Volume Mounts
+## Volume mounts
 
 | Path | Purpose |
 |------|---------|
-| `/data` | Persistent storage for the SQLite database |
+| `/data` | SQLite database, uploaded avatars, any persistent state. |
 
-See [[Configuration]] for all environment variables.
+See [[Configuration]] for every environment variable the binary accepts.
 
-For Pro/Enterprise features, see [docs.yipyap.run](https://docs.yipyap.run).
+For Pro and Enterprise features, see [docs.yipyap.run](https://docs.yipyap.run).
